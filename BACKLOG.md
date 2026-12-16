@@ -4,12 +4,14 @@
 
 План охватывает проверки на оборудовании, которые дополняют автоматические тесты. Задачи для совместной работы ведём в GitHub Issues.
 
+- 2026-12-16. Передано в [эпик #7](https://github.com/zanybaka/justPhotoExplorer/issues/7). <!-- seed-issues: zanybaka/justphotoexplorer/first-release -->
+
 ## Исходники
 
 - [x] [REL-003](backlog/tasks/REL-003.md) Опубликовать исходники и проверить сборку из GitHub
 - [x] [REL-004](backlog/tasks/REL-004.md) Проверять изменения до открытия PR на Linux и macOS
-- [ ] [REL-005](backlog/tasks/REL-005.md) Собирать приложение в GitHub Actions
+- [x] [REL-005](backlog/tasks/REL-005.md) Собирать приложение в GitHub Actions
 
 ## Проверка на оборудовании
 
-- [ ] [REL-002](backlog/tasks/REL-002.md) Проверить первую сборку на Mac, iPhone и внешнем диске
+- [~] [REL-002](backlog/tasks/REL-002.md) Проверить первую сборку на Mac, iPhone и внешнем диске [эпик #7](https://github.com/zanybaka/justPhotoExplorer/issues/7)
