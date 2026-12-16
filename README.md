@@ -33,6 +33,8 @@ open dist/justPhotoExplorer.app
 
 В GitHub Issues укажите версию macOS, версию iOS и шаги, которые приводят к ошибке. Уберите из примеров личные снимки, имена устройств, пути и идентификаторы. Сообщения об уязвимостях передавайте разработчику приватно.
 
+Перед отправкой изменений запустите `./.ai-wave/prepr.sh`. На Linux скрипт проверяет индекс задач и запускает тесты Python. На macOS он также проверяет приложение на Swift. В GitHub Actions тесты приложения выполняются на macOS.
+
 Для изменения [плана проверки](BACKLOG.md) отредактируйте задачу в `backlog/tasks/` и запустите `python3 scripts/backlog-index-guard.py regenerate`, затем `python3 scripts/backlog-index-guard.py check`.
 
 ## Лицензия
