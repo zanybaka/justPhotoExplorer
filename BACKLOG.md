@@ -8,6 +8,7 @@
 
 ## Исходники
 
+- [x] [LINK-004](backlog/tasks/LINK-004.md) Перевести программу связи с iPhone на libimobiledevice
 - [x] [REL-003](backlog/tasks/REL-003.md) Опубликовать исходники и проверить сборку из GitHub
 - [x] [REL-004](backlog/tasks/REL-004.md) Проверять изменения до открытия PR на Linux и macOS
 - [x] [REL-005](backlog/tasks/REL-005.md) Собирать приложение в GitHub Actions

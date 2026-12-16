@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Программа связи justPhotoExplorer с iPhone.
+"""Эталонный имитатор протокола v1 для тестов без iPhone.
 
 Протокол v1: [UInt32 big endian: длина заголовка][JSON заголовок][byteCount байт данных].
 Только чтение. Никаких команд записи или удаления на телефоне нет.
@@ -158,70 +158,6 @@ def metadata_path(kind: str) -> str:
 
 
 # --------------------------- Backend ---------------------------
-
-
-class AfcBackend:
-    """Тонкая обёртка над pymobiledevice3. Импорт ленивый: тесты не требуют пакета."""
-
-    def __init__(self) -> None:
-        from pymobiledevice3 import usbmux  # type: ignore
-        from pymobiledevice3.lockdown import create_using_usbmux  # type: ignore
-        from pymobiledevice3.services.afc import AfcService  # type: ignore
-
-        self._usbmux = usbmux
-        self._create = create_using_usbmux
-        self._afc_class = AfcService
-        self._info_cache: Dict[str, dict] = {}
-
-    async def list_usb_devices(self) -> List[dict]:
-        devices = []
-        for device in await self._usbmux.list_devices():
-            connection = getattr(device, "connection_type", "USB")
-            is_usb = getattr(device, "is_usb", None)
-            if is_usb is False or str(connection).upper() != "USB":
-                continue
-            serial = getattr(device, "serial", None) or getattr(device, "udid", None)
-            if not serial:
-                continue
-            cached = self._info_cache.get(serial, {})
-            devices.append(
-                {
-                    "serial": serial,
-                    "model": cached.get("model"),
-                    "label": cached.get("label") or "iPhone",
-                }
-            )
-        return devices
-
-    def device_info(self, serial: str) -> dict:
-        return dict(self._info_cache.get(serial, {}))
-
-    async def open(self, serial: str):
-        lockdown = await self._create(serial=serial, connection_type="USB")
-        self._cache_device_info(serial, lockdown)
-        afc = await self._afc_class(lockdown=lockdown).__aenter__()
-        return afc
-
-    def _cache_device_info(self, serial: str, lockdown) -> None:
-        values = getattr(lockdown, "all_values", None) or {}
-        name = values.get("DeviceName")
-        if not isinstance(name, str) or not name.strip():
-            name = None
-        model = None
-        try:
-            model = lockdown.display_name
-        except Exception:
-            pass
-        if not model:
-            model = values.get("ProductType")
-        if name or model:
-            self._info_cache[serial] = {"label": name or "iPhone", "model": model}
-
-    async def close(self, afc) -> None:
-        try:
-            await afc.__aexit__(None, None, None)
-        except Exception:
-            pass
 
 
 class FakeBackend:
@@ -728,33 +664,3 @@ async def serve(backend: Any, stdin=None, stdout=None) -> None:
         response, data = await server.handle(header, payload)
         write_frame(stdout, response, data)
     await server.session.close()
-
-
-def main() -> int:
-    try:
-        backend = AfcBackend()
-    except Exception as exc:
-        # Программа запускается, но устройства не найдутся; текст без путей.
-        class EmptyBackend:
-            def list_usb_devices(self):
-                return []
-
-            async def open(self, serial):
-                raise LinkError("unsupported", "pymobiledevice3 is unavailable")
-
-            async def close(self, afc):
-                return None
-
-        backend = EmptyBackend()
-        _ = exc
-    import asyncio
-
-    try:
-        asyncio.run(serve(backend))
-    except (BrokenPipeError, KeyboardInterrupt):
-        return 0
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

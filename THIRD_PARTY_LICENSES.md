@@ -2,9 +2,17 @@
 
 ## Связь с iPhone
 
-Программа связи использует [pymobiledevice3 11.75.0](https://pypi.org/project/pymobiledevice3/11.75.0/) для чтения файлов по USB. Авторы распространяют [исходный код](https://github.com/doronz88/pymobiledevice3) по лицензии GPL-3.0-or-later. В репозитории есть [текст GNU GPL версии 3](Resources/licenses/pymobiledevice3-GPL-3.0.txt).
+PhotoLink динамически загружает библиотеки для Apple Silicon. Версии пакетов Homebrew и контрольные суммы записаны в [списке зависимостей](helper/native/bottles.lock). В архив приложения входят уведомления и полные тексты лицензий в `Contents/Resources/licenses`.
 
-Скрипт сборки загружает [Python Build Standalone](https://github.com/astral-sh/python-build-standalone) и устанавливает [пакеты Python](helper/requirements.txt). В приложении интерпретатор и пакеты с лицензионными файлами находятся в `Contents/Resources/helper/python`. Перед распространением готового приложения проверьте условия для всех включённых компонентов.
+| Библиотека | Лицензия | Исходники |
+| --- | --- | --- |
+| libimobiledevice | LGPL 2.1 или новее | [1.4.0](https://github.com/libimobiledevice/libimobiledevice/tree/1.4.0) |
+| libimobiledevice-glue | LGPL 2.1 или новее | [1.3.3](https://github.com/libimobiledevice/libimobiledevice-glue/tree/1.3.3) |
+| libplist | LGPL 2.1 или новее | [2.8.1](https://github.com/libimobiledevice/libplist/tree/2.8.1) |
+| libusbmuxd | LGPL 2.1 или новее | [2.1.1](https://github.com/libimobiledevice/libusbmuxd/tree/2.1.1) |
+| OpenSSL | Apache 2.0 | [4.1.1](https://github.com/openssl/openssl/tree/openssl-4.1.1) |
+
+Скрипт подготовки меняет пути загрузки динамических библиотек и подписывает их заново. Для замены библиотек сохраните совместимые имена и ABI, затем повторите подпись и упаковку. Условия лицензий компонентов сохраняются.
 
 ## GitHub Octicons
 

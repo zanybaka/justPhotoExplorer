@@ -12,45 +12,47 @@ public struct HelperLaunch: Sendable {
         self.environment = environment
     }
 
-    /// Пакет приложения: собственный Python и скрипт внутри Resources/helper.
     public static func bundled(bundle: Bundle = .main) throws -> HelperLaunch {
-        guard let resources = bundle.resourceURL else {
-            throw LinkProtocolError.processExited
-        }
-        let helper = resources.appendingPathComponent("helper", isDirectory: true)
-        let python = helper.appendingPathComponent("python/bin/python3")
-        let script = helper.appendingPathComponent("iphone_link.py")
-        guard FileManager.default.isExecutableFile(atPath: python.path),
-              FileManager.default.fileExists(atPath: script.path) else {
-            throw LinkProtocolError.processExited
-        }
-        return HelperLaunch(
-            executableURL: python,
-            arguments: [script.path],
-            environment: ["PYTHONDONTWRITEBYTECODE": "1"]
-        )
+        guard let executable = bundle.executableURL else { throw LinkProtocolError.processExited }
+        return try native(executable.deletingLastPathComponent().appendingPathComponent("PhotoLink"))
     }
 
-    /// Режим разработки: скрипт и системный Python из репозитория.
     public static func development(root: URL) throws -> HelperLaunch {
-        let script = root.appendingPathComponent("helper/iphone_link.py")
-        guard FileManager.default.fileExists(atPath: script.path) else {
+        try native(root.appendingPathComponent("helper/vendor/native/MacOS/PhotoLink"))
+    }
+
+    private static func native(_ url: URL) throws -> HelperLaunch {
+        guard FileManager.default.isExecutableFile(atPath: url.path) else {
             throw LinkProtocolError.processExited
         }
-        let candidates = [
-            root.appendingPathComponent("helper/vendor/python/bin/python3"),
-            URL(fileURLWithPath: "/opt/homebrew/bin/python3"),
-            URL(fileURLWithPath: "/usr/local/bin/python3"),
-            URL(fileURLWithPath: "/usr/bin/python3")
-        ]
-        guard let python = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else {
-            throw LinkProtocolError.processExited
+        return HelperLaunch(executableURL: url, arguments: [])
+    }
+}
+
+extension LinkProtocolError {
+    public var deviceError: DeviceSourceError {
+        switch self {
+        case .timeout: return .timeout
+        case .processExited, .truncated: return .disconnected
+        case .remote(let code, let message):
+            switch code {
+            case "locked": return .locked
+            case "trustPending": return .trustPending
+            case "denied": return .denied
+            case "disconnected": return .disconnected
+            case "missing": return .missing
+            case "unsupported": return .unsupported
+            default: return .readFailed(message)
+            }
+        default:
+            return .protocolFailure(description)
         }
-        return HelperLaunch(
-            executableURL: python,
-            arguments: [script.path],
-            environment: ["PYTHONDONTWRITEBYTECODE": "1"]
-        )
+    }
+}
+
+extension LinkNameComponents {
+    public init(_ path: PathComponents) {
+        self.components = path.components
     }
 }
 

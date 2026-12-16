@@ -32,14 +32,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Build Swift and prepare embedded Python
+      - name: Build Swift and prepare libimobiledevice
         run: |
           test "$(uname -m)" = arm64
           ./helper/package-helper.sh &
           helper_pid=$!
           swift build -c release --product justPhotoExplorer
           wait "$helper_pid"
-          helper/vendor/python/bin/python3 -m pip check
       - name: Package the application
         env:
           CODESIGN_IDENTITY: '-'
@@ -52,10 +51,9 @@ jobs:
           app="$RUNNER_TEMP/unpacked/justPhotoExplorer.app"
           codesign --verify --deep --strict "$app"
           test -x "$app/Contents/MacOS/justPhotoExplorer"
-          "$app/Contents/Resources/helper/python/bin/python3" -B -c '
-          from pymobiledevice3.services.afc import AfcService
-          from pymobiledevice3.lockdown import create_using_usbmux
-          '
+          test ! -e "$app/Contents/Resources/helper/python"
+          test -f "$app/Contents/Resources/licenses/libimobiledevice/COPYING.LESSER"
+          python3 ../helper/tests/check_bundle.py "$app"
 
   security:
     if: github.event_name != 'push'

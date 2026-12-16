@@ -5,10 +5,10 @@ import pathlib
 import sys
 import unittest
 
-HELPER = pathlib.Path(__file__).resolve().parents[1]
+HELPER = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HELPER))
 
-import iphone_link as link  # noqa: E402
+import reference_link as link  # noqa: E402
 
 
 def frame(kind, request_id, session_id=0, body=None, payload=b""):

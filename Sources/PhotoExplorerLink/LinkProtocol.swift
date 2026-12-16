@@ -1,5 +1,4 @@
 import Foundation
-import PhotoExplorerCore
 
 public enum LinkConstants {
     public static let version = 1
@@ -89,29 +88,16 @@ public enum LinkProtocolError: Error, Equatable, CustomStringConvertible {
         case .remote(let code, let message): return "Ошибка связи \(code): \(message)"
         }
     }
-
-    public var deviceError: DeviceSourceError {
-        switch self {
-        case .timeout: return .timeout
-        case .processExited, .truncated: return .disconnected
-        case .remote(let code, let message):
-            switch code {
-            case "locked": return .locked
-            case "trustPending": return .trustPending
-            case "denied": return .denied
-            case "disconnected": return .disconnected
-            case "missing": return .missing
-            case "unsupported": return .unsupported
-            default: return .readFailed(message)
-            }
-        default:
-            return .protocolFailure(description)
-        }
-    }
 }
 
 public enum LinkCodec {
     public static func encode(_ frame: LinkFrame) throws -> Data {
+        var data = try encodeHeader(frame)
+        data.append(frame.payload)
+        return data
+    }
+
+    static func encodeHeader(_ frame: LinkFrame) throws -> Data {
         let headerData = try JSONEncoder().encode(frame.header)
         guard headerData.count <= LinkConstants.maxHeaderBytes else {
             throw LinkProtocolError.headerTooLarge(headerData.count)
@@ -129,7 +115,6 @@ public enum LinkCodec {
         var length = UInt32(headerData.count).bigEndian
         withUnsafeBytes(of: &length) { data.append(contentsOf: $0) }
         data.append(headerData)
-        data.append(frame.payload)
         return data
     }
 
@@ -348,10 +333,6 @@ public struct LinkReadMeta: Codable, Hashable, Sendable {
 
 public struct LinkNameComponents: Codable, Hashable, Sendable {
     public var components: [String]
-
-    public init(_ path: PathComponents) {
-        self.components = path.components
-    }
 }
 
 public struct LinkDeviceRequest: Codable, Hashable, Sendable {
