@@ -1,0 +1,39 @@
+name: backlog-guard
+
+# Ставится, только когда бэклог репозитория живёт как `.md` под стором.
+# Индекс BACKLOG.md генерируется из backlog/tasks/*.md и руками не правится.
+# Проверку выполняет отслеживаемый `scripts/backlog-index-guard.py`; файл
+# появляется от `ai-task init`, без него workflow бессмысленен.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'BACKLOG.md'
+      - 'backlog/**'
+      - 'scripts/backlog-index-guard.py'
+      - '.github/workflows/backlog-guard.yml'
+  pull_request:
+    paths:
+      - 'BACKLOG.md'
+      - 'backlog/**'
+      - 'scripts/backlog-index-guard.py'
+      - '.github/workflows/backlog-guard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# ОТМЕНА ТОЛЬКО ДЛЯ PR: на main отмена оставляет коммит непроверенным навсегда.
+concurrency:
+  group: backlog-guard-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  index:
+    # Раннер выбирается переменной репозитория GUARD_RUNNER, по умолчанию облако.
+    # Метка `test` нужна, чтобы job не уехал на привилегированный раннер.
+    runs-on: ${{ vars.GUARD_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: python3 scripts/backlog-index-guard.py check
