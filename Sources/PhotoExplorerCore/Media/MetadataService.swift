@@ -1,3 +1,4 @@
+import Darwin
 import CryptoKit
 import Foundation
 
@@ -19,7 +20,6 @@ public enum MetadataServiceError: Error, Equatable, CustomStringConvertible {
 /// проверяет неизменность и разбирает подтверждённую схему.
 public actor MetadataService {
     private let tempRoot: URL
-    private var sessionDirectory: URL?
     private let chunkSize = 1 << 20
 
     public init(tempRoot: URL? = nil) {
@@ -91,23 +91,21 @@ public actor MetadataService {
         device: DeviceSource, initial: LibraryState, retries: Int
     ) async throws -> (snapshot: PhotosLibrarySnapshot, generation: Int) {
         try Task.checkCancellation()
-        let fileManager = FileManager.default
-        try? fileManager.removeItem(at: tempRoot)
-        try fileManager.createDirectory(
-            at: tempRoot,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        let session = tempRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try fileManager.createDirectory(
-            at: session,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        sessionDirectory = session
+        let (session, lock) = try withRootLock {
+            removeAbandonedSessions()
+            let directory = tempRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+                                                    attributes: [.posixPermissions: 0o700])
+            let fd = lockSession(directory)
+            guard fd >= 0 else {
+                try? FileManager.default.removeItem(at: directory)
+                throw MetadataServiceError.unavailable
+            }
+            return (directory, fd)
+        }
         defer {
-            try? fileManager.removeItem(at: session)
-            if sessionDirectory == session { sessionDirectory = nil }
+            try? FileManager.default.removeItem(at: session)
+            close(lock)
         }
 
         let mainURL = session.appendingPathComponent("Photos.sqlite")
@@ -168,11 +166,34 @@ public actor MetadataService {
     }
 
     public func cleanup() {
-        if let sessionDirectory {
-            try? FileManager.default.removeItem(at: sessionDirectory)
+        try? withRootLock { removeAbandonedSessions() }
+    }
+
+    // Serialize discovery and creation only. Never hold the root lock during USB or SQLite I/O.
+    private func withRootLock<T>(_ body: () throws -> T) throws -> T {
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        let fd = open(tempRoot.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_EXLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw MetadataServiceError.unavailable }
+        defer { close(fd) }
+        return try body()
+    }
+
+    private func lockSession(_ directory: URL) -> Int32 {
+        open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_EXLOCK | O_NONBLOCK | O_CLOEXEC)
+    }
+
+    // The OS releases a session lock on process exit, including after a crash.
+    private func removeAbandonedSessions() {
+        let manager = FileManager.default
+        guard let folders = try? manager.contentsOfDirectory(at: tempRoot,
+                                                             includingPropertiesForKeys: nil) else { return }
+        for folder in folders where UUID(uuidString: folder.lastPathComponent) != nil {
+            let fd = lockSession(folder)
+            guard fd >= 0 else { continue }
+            defer { close(fd) }
+            try? manager.removeItem(at: folder)
         }
-        try? FileManager.default.removeItem(at: tempRoot)
-        sessionDirectory = nil
     }
 
     private func copy(

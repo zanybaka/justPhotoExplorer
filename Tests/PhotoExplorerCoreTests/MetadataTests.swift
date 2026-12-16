@@ -1,3 +1,4 @@
+import Darwin
 import XCTest
 import SQLite3
 @testable import PhotoExplorerCore
@@ -88,6 +89,31 @@ final class MetadataTests: XCTestCase {
         let second = try PhotosLibraryReader.fingerprint(databaseURL: url)
         XCTAssertGreaterThan(second.walSize, 0)
         XCTAssertNotEqual(first, second)
+    }
+
+    func testCleanupAndRefreshPreserveAnotherActiveMetadataCopy() async throws {
+        let root = try TestSupport.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let other = root.appendingPathComponent(UUID().uuidString)
+        let abandoned = root.appendingPathComponent(UUID().uuidString)
+        for folder in [other, abandoned] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        }
+        let copy = other.appendingPathComponent("Photos.sqlite")
+        try createLibrary(at: copy)
+        let data = try Data(contentsOf: copy)
+        let fd = open(other.path, O_RDONLY | O_DIRECTORY | O_EXLOCK | O_NONBLOCK)
+        guard fd >= 0 else { return XCTFail("Не удалось занять каталог активной копии") }
+        defer { close(fd) }
+        let service = MetadataService(tempRoot: root)
+        await service.cleanup()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: abandoned.path))
+        let device = InMemoryDeviceSource()
+        await device.setMetadata(.main, data: data)
+        let snapshot = try await service.refresh(device: device)
+        XCTAssertTrue(snapshot.schemaSupported)
+        XCTAssertEqual(try Data(contentsOf: copy), data)
     }
 
     func testMetadataServiceCopiesAndCleansTemporaryFiles() async throws {
