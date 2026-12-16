@@ -37,7 +37,7 @@ ipsw-parser==1.14.0
 ipython==9.19.1
 ipython_pygments_lexers==1.2.0
 jedi==0.20.2
-loguru==0.7.3
+loguru==0.8.0
 markdown-it-py==4.3.0
 matplotlib-inline==0.2.2
 mdurl==0.1.2
